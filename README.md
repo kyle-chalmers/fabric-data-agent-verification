@@ -1,0 +1,54 @@
+# Configure a Fabric Data Agent and Verify Its Answers
+
+A small, checkable setup for testing a [Microsoft Fabric data agent](https://learn.microsoft.com/en-us/fabric/data-science/how-to-create-data-agent):
+one Warehouse, one metric (net revenue), twelve frozen questions, and reference answers worked out
+before the agent is asked anything.
+
+## The idea
+
+From the same eight orders and four refunds, September net revenue is **$260** if a refund counts
+against the month of its order, and **$270** on a cash basis. Both are defensible. An agent will give
+you one of them confidently, so the right answer has to exist before you ask.
+
+Three rows are there to catch mistakes: order O4 has two refunds (a join before the sum counts it
+twice), O7 is cancelled, and O8 is dated 1 October. Each mistake produces its own wrong September
+number ($400, $280 or $350), so a wrong answer tells you which rule the agent missed.
+
+## What you need
+
+- A paid Fabric capacity, F2 or larger. The [Fabric trial](https://learn.microsoft.com/en-us/fabric/fundamentals/fabric-trial) does not include data agents.
+- The tenant setting "Users can use Copilot and other features powered by Azure OpenAI" turned on ([tenant settings](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-tenant-settings)).
+- A work or school account. A personal Microsoft account cannot sign in to Fabric.
+- Read access to the Warehouse.
+- To run `scripts/check.py` locally: Python 3 and the [DuckDB CLI](https://duckdb.org/docs/installation/).
+
+## Steps
+
+1. **Check the expected answers locally:** `python3 scripts/check.py` (prints `12/12 checks agree`).
+2. **Create the Warehouse** in a Fabric workspace on your capacity and run `sql/load.sql`.
+3. **Run `sql/reference.sql`** in the Warehouse and confirm it matches `checks/expected-results.csv`.
+4. **Create the data agent** with only the `customers`, `orders` and `refunds` tables (round B0 in `agent/agent-config.md`).
+5. **Ask the twelve questions** in `checks/questions.csv`, each in a new chat, three attempts each. Open the steps under every answer, read the SQL, and log it in `checks/ledger.csv`.
+6. **Change one setting at a time** (round B1a adds the definition, B1b adds the example queries) and ask the same questions again.
+7. **Optional:** rerun the question set with `notebooks/evaluate_notebook.py` (the evaluation SDK is in preview).
+
+## Four checks for every generated query
+
+- Only completed orders are counted.
+- The month is a half-open window: on or after the 1st, before the 1st of the next month.
+- Refunds are summed per order before the join.
+- Only refunds through the capture date (15 October 2026) are counted.
+
+## What passing does and does not prove
+
+Matching these answers is evidence for these questions on this data. It is not a guarantee of
+accuracy on your own data, so test your own metrics the same way before a wider rollout.
+
+## References
+
+- [Best practices for data agent configuration](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-configuration-best-practices)
+- [Data agent example queries](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-example-queries)
+- [Semantic model best practices for data agents](https://learn.microsoft.com/en-us/fabric/data-science/semantic-model-best-practices)
+- [Evaluate your data agent](https://learn.microsoft.com/en-us/fabric/data-science/evaluate-data-agent)
+
+Made by [Kyle Chalmers | Data + AI](https://www.youtube.com/@kylechalmersdataai).

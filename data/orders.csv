@@ -1,0 +1,9 @@
+order_id,customer_id,order_date,gross_cents,status
+O1,A,2026-08-05,10000,completed
+O2,A,2026-08-20,5000,completed
+O3,B,2026-08-10,8000,completed
+O4,A,2026-09-05,14000,completed
+O5,B,2026-09-10,10000,completed
+O6,C,2026-09-15,6000,completed
+O7,C,2026-09-20,2000,cancelled
+O8,A,2026-10-01,9000,completed

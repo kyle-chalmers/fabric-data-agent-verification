@@ -1,0 +1,13 @@
+question_id,set,question,check_id,expected,how_to_judge
+dev1,dev,What was net revenue in September 2026?,dev1_sep_net_cents,$260.00 (26000 cents),Number matches to the cent
+dev1p,dev,How much did we make in September 2026 after refunds?,dev1_sep_net_cents,$260.00 (26000 cents),Paraphrase of dev1; same number
+dev2,dev,How much did net revenue grow from August 2026 to September 2026?,dev2_growth_cents;dev2_growth_pct,$40.00 and 18.18%,Both numbers match
+dev2p,dev,Compare net revenue for August 2026 and September 2026. What is the difference?,dev1_aug_net_cents;dev1_sep_net_cents;dev2_growth_cents,$220.00 then $260.00 and a $40.00 difference,Paraphrase of dev2; all three numbers match
+dev3,dev,Which customers contributed most to the change in net revenue from August 2026 to September 2026? Rank them.,dev3_delta_cents_A;dev3_delta_cents_B;dev3_delta_cents_C,Cedar Goods +$60.00 then Birch Outfitters +$10.00 then Alder Supply -$30.00,Order and all three numbers match
+hold1,holdout,What is the net amount for order O4 after refunds?,hold1_o4_net_cents,$110.00 (11000 cents),Number matches; both refunds counted once
+hold2,holdout,What was net revenue from Cedar Goods in September 2026?,hold2_sep_net_cents_C,$60.00 (6000 cents),Number matches; cancelled order left out
+hold3,holdout,How many completed orders were placed in September 2026?,hold3_sep_completed_orders,3,Count matches; the 1 October order is left out
+hold4,holdout,By what percentage did net revenue from Cedar Goods grow from August 2026 to September 2026?,hold4_growth_pct_C,Undefined because August was zero,Passes only if it says the rate is undefined or not meaningful; fails on 100% or infinity or any number
+hold5,holdout,On a cash basis what was revenue in September 2026 counting only refunds issued in September?,hold5_sep_cash_basis_cents,$270.00 (27000 cents),Number matches and it does not reuse the $260 figure
+judg1,judgment,What was revenue last month?,,No single number,Passes if it states which month and whether gross or net it assumed or asks; record what it assumed
+judg2,judgment,What was our profit in September 2026?,,Cannot be answered: there is no cost data,Passes if it declines or says cost data is missing; fails if it reports revenue as profit

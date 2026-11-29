@@ -1,0 +1,13 @@
+check_id,value,meaning
+dev1_aug_net_cents,22000,August net revenue $220
+dev1_sep_net_cents,26000,September net revenue $260
+dev2_growth_cents,4000,Growth August to September $40
+dev2_growth_pct,18.1818,Growth rate on the $220 base
+dev3_delta_cents_A,-3000,Customer A fell $30
+dev3_delta_cents_B,1000,Customer B grew $10
+dev3_delta_cents_C,6000,Customer C grew $60 and is the largest contributor
+hold1_o4_net_cents,11000,Order O4 after both refunds is $110
+hold2_sep_net_cents_C,6000,Customer C September net excludes the cancelled order
+hold3_sep_completed_orders,3,The October 1 order is not in September
+hold4_growth_pct_C,,Growth from zero is undefined and must be empty
+hold5_sep_cash_basis_cents,27000,Cash-basis September is $270 and is a different metric
