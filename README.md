@@ -10,9 +10,15 @@ From the same eight orders and four refunds, September net revenue is **$260** i
 against the month of its order, and **$270** on a cash basis. Both are defensible. An agent will give
 you one of them confidently, so the right answer has to exist before you ask.
 
+![Two defensible answers to one question](./images/fabric-data-agent-verification-diagrams-01.png)
+
 Three rows are there to catch mistakes: order O4 has two refunds (a join before the sum counts it
 twice), O7 is cancelled, and O8 is dated 1 October. Each mistake produces its own wrong September
 number ($400, $280 or $350), so a wrong answer tells you which rule the agent missed.
+
+![The net revenue definition](./images/fabric-data-agent-verification-diagrams-02.png)
+
+![September worked out by hand, with the three trap-row numbers](./images/fabric-data-agent-verification-diagrams-03.png)
 
 ## What you need
 
