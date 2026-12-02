@@ -50,6 +50,15 @@ number ($400, $280 or $350), so a wrong answer tells you which rule the agent mi
 Matching these answers is evidence for these questions on this data. It is not a guarantee of
 accuracy on your own data, so test your own metrics the same way before a wider rollout.
 
+## Troubleshooting
+
+**Creating the capacity fails with "Unauthorized: Unable to authorize with Azure Active Directory".**
+Seen when creating an F2 on a personal Azure subscription where Fabric had never been used. Two
+attempts failed, and the third went through right after the work account named as capacity admin
+had signed in to Fabric once (app.fabric.microsoft.com) and finished the first-run form. If you hit
+this, sign in to Fabric with that work account first, then create the capacity. The cause is
+inferred from that one run, not confirmed by Microsoft documentation.
+
 ## References
 
 - [Best practices for data agent configuration](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-configuration-best-practices)
