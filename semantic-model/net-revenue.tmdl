@@ -1,0 +1,24 @@
+createOrReplace
+
+	relationship orders_customer
+		fromColumn: orders.customer_id
+		toColumn: customers.customer_id
+
+	relationship refunds_order
+		fromColumn: refunds.order_id
+		toColumn: orders.order_id
+
+	ref table orders
+
+		/// Net revenue in US dollars: gross of completed orders minus every refund on those orders, in the month the order was placed.
+		measure 'Net Revenue' =
+				VAR CompletedOrders = FILTER ( orders, orders[status] = "completed" )
+				RETURN
+					DIVIDE (
+						SUMX (
+							CompletedOrders,
+							orders[gross_cents] - CALCULATE ( SUM ( refunds[refund_cents] ) )
+						),
+						100
+					)
+			formatString: \$#,0.00;(\$#,0.00);\$#,0.00
