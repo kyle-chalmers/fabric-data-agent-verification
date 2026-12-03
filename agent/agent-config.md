@@ -43,6 +43,8 @@ A month is every order_date on or after the first day of that month and before t
 An order can have more than one refund. Add up refunds per order_id first, then join that result to orders. Do not join orders to refunds and then sum gross_cents, because an order with two refunds would be counted twice.
 
 Leave out every order whose status is not 'completed'.
+
+If somebody asks for profit, tell them it cannot be calculated, because this data source has no cost data.
 ```
 
 **Agent instructions**
