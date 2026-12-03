@@ -44,10 +44,6 @@ number ($400, $280 or $350), so a wrong answer tells you which rule the agent mi
 - The month is a half-open window: on or after the 1st, before the 1st of the next month.
 - Refunds are summed per order before the join.
 
-The written definition also counts only refunds posted on or before 15 October 2026, the date the
-data was captured. Every refund in this sample data falls before that date, so it changes no
-answer here; on live data, pin your expected answers to an as-of date the same way.
-
 ## What passing does and does not prove
 
 Matching these answers is evidence for these questions on this data. It is not a guarantee of

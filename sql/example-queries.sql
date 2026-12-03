@@ -6,7 +6,6 @@
 WITH refund_per_order AS (
     SELECT order_id, SUM(refund_cents) AS refund_cents
     FROM refunds
-    WHERE refund_date <= '2026-10-15'
     GROUP BY order_id
 )
 SELECT
@@ -23,7 +22,6 @@ ORDER BY order_year, order_month;
 WITH refund_per_order AS (
     SELECT order_id, SUM(refund_cents) AS refund_cents
     FROM refunds
-    WHERE refund_date <= '2026-10-15'
     GROUP BY order_id
 )
 SELECT

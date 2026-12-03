@@ -3,13 +3,12 @@
 -- Runs unchanged in Fabric Warehouse (T-SQL) and DuckDB: lowercase names, no
 -- dialect date functions, month windows as half-open ranges.
 --
--- Metric: net order-cohort revenue = gross of completed orders, less refunds
--- posted through 2026-10-15, attributed to the month the order was placed.
+-- Metric: net order-cohort revenue = gross of completed orders, less all refunds
+-- on those orders, attributed to the month the order was placed.
 WITH refund_per_order AS (
     -- One row per order BEFORE joining, so two refunds never double the gross.
     SELECT order_id, SUM(refund_cents) AS refund_cents
     FROM refunds
-    WHERE refund_date <= '2026-10-15'
     GROUP BY order_id
 ),
 order_net AS (

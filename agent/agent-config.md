@@ -34,7 +34,7 @@ Orders, refunds and customers for a small retailer. Use it for revenue questions
 ```
 All amounts are whole US cents. Divide by 100 to report dollars, and say which unit you are reporting.
 
-Net revenue means: the gross_cents of orders whose status is 'completed', minus the refunds on those orders that have a refund_date on or before 2026-10-15, which is the date this data was captured.
+Net revenue means: the gross_cents of orders whose status is 'completed', minus all refunds on those orders.
 
 Net revenue belongs to the month of the order's order_date. A refund issued in a later month still reduces the month the order was placed in.
 
@@ -53,6 +53,8 @@ Answer only from the customers, orders and refunds tables. If a question needs d
 Start every answer by stating the definition and the time period you used.
 
 If a question does not say which month it means, or whether it wants gross or net, state the assumption you made in the first sentence.
+
+If a question asks for revenue without saying which kind, use net revenue.
 ```
 
 ## Round B1b: add example queries
@@ -88,7 +90,6 @@ run, or it stops being held out.
 1. The answer text, copied in full.
 2. The SQL from the steps dropdown, saved as `runs/{config}-{question_id}-{attempt}.sql`.
 3. Whether the query ran.
-4. The four checks: completed orders only, month window correct, refunds summed before the join,
-   refunds through the capture date.
+4. The three checks: completed orders only, month window correct, refunds summed before the join.
 5. For B1b, which example queries the steps say were used.
 6. The date, the runtime shown on the agent, and anything odd.
