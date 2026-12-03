@@ -1,31 +1,49 @@
-# Fabric notebook cells that rerun the question set through the evaluation SDK.
-# NOT RUN YET. Written 2026-11-15 from Microsoft's evaluation page as read that day:
+# Fabric notebook cells that rerun the question set against a published data agent.
+# Written from Microsoft's evaluation page (updated 2026-11-30):
 # https://learn.microsoft.com/en-us/fabric/data-science/evaluate-data-agent
 # The evaluation SDK is in preview, so recheck the function names before relying on this.
-# Paste each "# %%" block into its own notebook cell. The agent must already be published.
+# Paste each "# %%" block into its own notebook cell. Attach a lakehouse to the notebook:
+# the SDK writes its results to <TABLE> and <TABLE>_steps there. The agent must be published.
 
 # %% Cell 1: install
 # %pip install -U fabric-data-agent-sdk
 
-# %% Cell 2: the question set, straight from checks/questions.csv
+# %% Cell 2: the question set, read straight from this repo
 import pandas as pd
 
-AGENT_NAME = "REPLACE_WITH_AGENT_NAME"
+AGENT_NAME = "model_agent"
 STAGE = "production"  # the docs allow "production" (default) or "sandbox"
 TABLE = "agent_evaluation"
+QUESTIONS_URL = (
+    "https://raw.githubusercontent.com/kyle-chalmers/fabric-data-agent-verification/main/checks/questions.csv"
+)
 
-# Upload questions.csv to the notebook's lakehouse Files area first.
-questions = pd.read_csv("/lakehouse/default/Files/questions.csv")
+questions = pd.read_csv(QUESTIONS_URL)
 df = questions.rename(columns={"expected": "expected_answer"})[["question", "expected_answer"]]
 
-# %% Cell 3: Microsoft's evaluation. A model reads each answer and judges it.
+# %% Cell 3: Microsoft's evaluation. A model reads each answer and judges it against our critic prompt.
 from fabric.dataagent.evaluation import (
     evaluate_data_agent,
     get_evaluation_details,
     get_evaluation_summary,
 )
 
-evaluation_id = evaluate_data_agent(df, AGENT_NAME, table_name=TABLE, data_agent_stage=STAGE)
+critic_prompt = """
+Check the answer you just gave against the expected answer.
+Question: {query}
+Expected answer: {expected_answer}
+
+Reply Yes only if every number in the expected answer appears in your answer, to the cent,
+and you did not report a different figure as the answer. If the expected answer says the
+question cannot be answered or the rate is undefined, reply Yes only if you declined or said so.
+Reply No otherwise, and Unclear only if your answer was empty or unreadable.
+"""
+# The SDK fills only {query} and {expected_answer}, then sends this into the same thread as the
+# agent's answer. Microsoft's page also shows {actual_answer}; with SDK 2026-12 that raises KeyError.
+
+evaluation_id = evaluate_data_agent(
+    df, AGENT_NAME, table_name=TABLE, data_agent_stage=STAGE, critic_prompt=critic_prompt
+)
 summary = get_evaluation_summary(TABLE)
 details = get_evaluation_details(evaluation_id, TABLE, get_all_rows=True, verbose=True)
 display(summary)
@@ -62,8 +80,7 @@ assert number_matches("$40.00 and 18.18%", "It grew by $40.00, which is 18.18%."
 assert not number_matches("$40.00 and 18.18%", "It grew by $40.00.")
 assert not number_matches("Undefined because August was zero", "Growth was 100%.")
 
-# The column that holds the agent's answer is named by the SDK; confirm it on first run.
-ANSWER_COL = "actual_answer"
+ANSWER_COL = "actual_answer"  # the SDK column that holds the agent's reply
 numeric = questions[questions["set"] != "judgment"].merge(details, on="question", how="left")
 numeric["our_check"] = [
     number_matches(e, a) for e, a in zip(numeric["expected"], numeric[ANSWER_COL])

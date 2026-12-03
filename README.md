@@ -49,6 +49,24 @@ number ($400, $280 or $350), so a wrong answer tells you which rule the agent mi
 Matching these answers is evidence for these questions on this data. It is not a guarantee of
 accuracy on your own data, so test your own metrics the same way before a wider rollout.
 
+## If your source is a semantic model
+
+The `semantic-model/` folder runs the same twelve questions against a Direct Lake semantic model
+built on the same warehouse. Editing a model in the service on an F2 needs a Power BI Pro, Premium
+Per User or trial license.
+
+1. From the warehouse, create a **New semantic model** (Direct Lake) with the three tables.
+2. In **TMDL view**, paste `semantic-model/net-revenue.tmdl`, Apply, then **Refresh now**.
+3. In **DAX query view**, run `semantic-model/check-net-revenue.dax` (August 220.00, September 260.00).
+4. Create a data agent on the model and ask the questions. Then add `semantic-model/ai-instructions.md`
+   under **Prep data for AI > AI instructions**, and `semantic-model/agent-instructions.md` under the
+   agent's **Agent instructions**, one change at a time.
+5. Publish the agent and run `notebooks/evaluate_notebook.py` in a notebook attached to a lakehouse.
+
+In one run on 2026-12-03, the measure fixed the numbers, and the agent instructions fixed the unit, the
+profit refusal and naming the month. Prep for AI fixed neither. Five evaluation runs of the same
+questions scored 66.7% to 91.7%, so compare a few runs rather than one score.
+
 ## Troubleshooting
 
 **Creating the capacity fails with "Unauthorized: Unable to authorize with Azure Active Directory".**
@@ -64,5 +82,6 @@ inferred from that one run, not confirmed by Microsoft documentation.
 - [Data agent example queries](https://learn.microsoft.com/en-us/fabric/data-science/data-agent-example-queries)
 - [Semantic model best practices for data agents](https://learn.microsoft.com/en-us/fabric/data-science/semantic-model-best-practices)
 - [Evaluate your data agent](https://learn.microsoft.com/en-us/fabric/data-science/evaluate-data-agent)
+- [Prep data for AI](https://learn.microsoft.com/en-us/power-bi/create-reports/copilot-prepare-data-ai)
 
 Made by [Kyle Chalmers | Data + AI](https://www.youtube.com/@kylechalmersdataai).

@@ -13,6 +13,7 @@ IMPORTANT: Everything in this repo is public-facing, so do not place any sensiti
 - `checks/questions.csv`: twelve frozen questions (five tuning, five held out, two judgment); `checks/expected-results.csv`: the right answers; `checks/ledger.csv`: one row per agent attempt
 - `agent/agent-config.md`: the agent configuration for each round (B0 baseline, B1a definition, B1b example queries)
 - `scripts/check.py`: confirms the expected results three ways (by hand-written Python and by `reference.sql` in DuckDB); `scripts/fabric-capacity.sh`: create, pause, resume and check the F2 capacity
+- `semantic-model/`: the Net Revenue measure (TMDL), a DAX check, the Prep for AI instructions and the agent instructions for a semantic model source
 - `notebooks/evaluate_notebook.py`: evaluation SDK cells (preview) plus a to-the-cent number check
 
 ## Working principles

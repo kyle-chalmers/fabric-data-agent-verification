@@ -1,0 +1,8 @@
+// Net Revenue by order month: expect August 220.00 and September 260.00 (checks/expected-results.csv)
+EVALUATE
+{
+    ( "August 2026",
+      CALCULATE ( [Net Revenue], orders[order_date] >= DATE ( 2026, 8, 1 ), orders[order_date] < DATE ( 2026, 9, 1 ) ) ),
+    ( "September 2026",
+      CALCULATE ( [Net Revenue], orders[order_date] >= DATE ( 2026, 9, 1 ), orders[order_date] < DATE ( 2026, 10, 1 ) ) )
+}
