@@ -11,9 +11,10 @@
 # %% Cell 2: the question set, read straight from this repo
 import pandas as pd
 
-AGENT_NAME = "model_agent"
+AGENT_NAME = "model_agent"  # the semantic model agent; "sales_agent" is the warehouse agent
+WORKSPACE = None  # None = this notebook's workspace; set a name when the agent lives elsewhere
 STAGE = "production"  # the docs allow "production" (default) or "sandbox"
-TABLE = "agent_evaluation"
+TABLE = f"eval_{AGENT_NAME}"  # one results table per agent, so the two summaries never mix
 QUESTIONS_URL = (
     "https://raw.githubusercontent.com/kyle-chalmers/fabric-data-agent-verification/main/checks/questions.csv"
 )
@@ -39,10 +40,20 @@ question cannot be answered or the rate is undefined, reply Yes only if you decl
 Reply No otherwise, and Unclear only if your answer was empty or unreadable.
 """
 # The SDK fills only {query} and {expected_answer}, then sends this into the same thread as the
-# agent's answer. Microsoft's page also shows {actual_answer}; with SDK 2026-12 that raises KeyError.
+# agent's answer. Microsoft's page also shows {actual_answer}; SDK 0.1.36a0 raises KeyError on it
+# (rechecked 2026-12-14). An unpublished agent does not raise: every row comes back "?" with
+# "Stage configuration not found", so publish the agent before you run this cell.
 
+from importlib.metadata import version
+
+print("fabric-data-agent-sdk", version("fabric-data-agent-sdk"))
 evaluation_id = evaluate_data_agent(
-    df, AGENT_NAME, table_name=TABLE, data_agent_stage=STAGE, critic_prompt=critic_prompt
+    df,
+    AGENT_NAME,
+    workspace_name=WORKSPACE,
+    table_name=TABLE,
+    data_agent_stage=STAGE,
+    critic_prompt=critic_prompt,
 )
 summary = get_evaluation_summary(TABLE)
 details = get_evaluation_details(evaluation_id, TABLE, get_all_rows=True, verbose=True)
