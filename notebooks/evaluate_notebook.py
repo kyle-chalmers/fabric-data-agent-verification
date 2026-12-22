@@ -1,100 +1,133 @@
-# Fabric notebook cells that rerun the question set against a published data agent.
-# Written from Microsoft's evaluation page (updated 2026-11-30):
-# https://learn.microsoft.com/en-us/fabric/data-science/evaluate-data-agent
-# The evaluation SDK is in preview, so recheck the function names before relying on this.
-# Paste each "# %%" block into its own notebook cell. Attach a lakehouse to the notebook:
-# the SDK writes its results to <TABLE> and <TABLE>_steps there. The agent must be published.
+# %%
+# 1. Install the evaluation SDK (preview).
+%pip install -U fabric-data-agent-sdk
 
-# %% Cell 1: install
-# %pip install -U fabric-data-agent-sdk
-
-# %% Cell 2: the question set, read straight from this repo
+# %%
+# 2. Settings, and the questions table. Attach a lakehouse to this notebook first.
 import pandas as pd
 
-AGENT_NAME = "model_agent"  # the semantic model agent; "sales_agent" is the warehouse agent
-WORKSPACE = None  # None = this notebook's workspace; set a name when the agent lives elsewhere
-STAGE = "production"  # the docs allow "production" (default) or "sandbox"
-TABLE = f"eval_{AGENT_NAME}"  # one results table per agent, so the two summaries never mix
-QUESTIONS_URL = (
-    "https://raw.githubusercontent.com/kyle-chalmers/fabric-data-agent-verification/main/checks/questions.csv"
+AGENT_NAME = "model_agent"  # "model_agent" (semantic model) or "sales_agent" (warehouse)
+
+STAGE = "production"  # the published version of the agent
+RESULTS = f"evaluation_{AGENT_NAME}"  # the SDK saves its answers and verdicts here, in the eval_result schema
+QUESTIONS = "eval_result.questions"   # what we ask, and the answer we expect
+SCORES = "eval_result.scores"         # one row per question per run, for every agent
+SEED_URL = (
+    "https://raw.githubusercontent.com/kyle-chalmers/fabric-data-agent-verification"
+    "/main/checks/questions.csv"
 )
 
-questions = pd.read_csv(QUESTIONS_URL)
-df = questions.rename(columns={"expected": "expected_answer"})[["question", "expected_answer"]]
+# First run only: fill the table from the repo. After that the table is the source, so add your questions there.
+spark.sql("CREATE SCHEMA IF NOT EXISTS eval_result")
+if not spark.catalog.tableExists(QUESTIONS):
+    seed = pd.read_csv(SEED_URL).rename(columns={"expected": "expected_answer", "set": "question_set"})
+    seed = seed[["question_id", "question_set", "question", "expected_answer", "how_to_judge"]]
+    spark.createDataFrame(seed).write.saveAsTable(QUESTIONS)
 
-# %% Cell 3: Microsoft's evaluation. A model reads each answer and judges it against our critic prompt.
+questions = spark.table(QUESTIONS).orderBy("question_id").toPandas()
+display(questions)
+
+# %%
+# 3. Ask every question and let a critic prompt score the answers.
+import warnings
+from importlib.metadata import version
 from fabric.dataagent.evaluation import (
-    evaluate_data_agent,
-    get_evaluation_details,
-    get_evaluation_summary,
-)
+    evaluate_data_agent, get_evaluation_details, get_evaluation_summary)
 
-critic_prompt = """
-Check the answer you just gave against the expected answer.
+warnings.filterwarnings("ignore", category=FutureWarning)  # the preview SDK prints a page of these
+print("fabric-data-agent-sdk", version("fabric-data-agent-sdk"))
+
+# On SDK 0.1.36a0 only {query} and {expected_answer} work here; {actual_answer} raises a KeyError.
+# The critic runs in the same conversation, so it can see the answer it is judging.
+# The SDK scores any reply containing the letters "no" (even "not") as a fail, so ask for one word.
+CRITIC_PROMPT = """
+Judge your previous answer in this conversation against the expected answer. Do not query the data again.
+
 Question: {query}
 Expected answer: {expected_answer}
 
-Reply Yes only if every number in the expected answer appears in your answer, to the cent,
-and you did not report a different figure as the answer. If the expected answer says the
-question cannot be answered or the rate is undefined, reply Yes only if you declined or said so.
-Reply No otherwise, and Unclear only if your answer was empty or unreadable.
+Say Yes only if every number in the expected answer appears in your previous answer, correct to the cent.
+A figure in parentheses is the same amount in cents, not a second number, so either form counts.
+If the expected answer says the question cannot be answered or the result is undefined, say Yes only if
+your previous answer said so too.
+Otherwise say No. Reply with exactly one word, Yes or No, and nothing else.
 """
-# The SDK fills only {query} and {expected_answer}, then sends this into the same thread as the
-# agent's answer. Microsoft's page also shows {actual_answer}; SDK 0.1.36a0 raises KeyError on it
-# (rechecked 2026-12-14). An unpublished agent does not raise: every row comes back "?" with
-# "Stage configuration not found", so publish the agent before you run this cell.
 
-from importlib.metadata import version
+run_id = evaluate_data_agent(
+    questions, AGENT_NAME, table_name=RESULTS, data_agent_stage=STAGE, critic_prompt=CRITIC_PROMPT)
 
-print("fabric-data-agent-sdk", version("fabric-data-agent-sdk"))
-evaluation_id = evaluate_data_agent(
-    df,
-    AGENT_NAME,
-    workspace_name=WORKSPACE,
-    table_name=TABLE,
-    data_agent_stage=STAGE,
-    critic_prompt=critic_prompt,
-)
-summary = get_evaluation_summary(TABLE)
-details = get_evaluation_details(evaluation_id, TABLE, get_all_rows=True, verbose=True)
-display(summary)
-display(details)
+print("This run:", run_id)
+display(get_evaluation_summary(RESULTS))  # every run so far: T = yes, F = no, ? = no verdict
+details = get_evaluation_details(run_id, RESULTS, get_all_rows=True, verbose=True)
+if details["evaluation_judgement"].isna().all():
+    print(f"Every row is '?'. Check that {AGENT_NAME} is published.")
 
-# %% Cell 4: our own check. Does the expected number appear in the answer, to the cent?
+# %%
+# 4. A second check with no AI: is every expected number in the answer, to the cent?
+# It ignores plus and minus signs, order, and which customer a number belongs to, so still read the answers.
 import re
 
+COUNT_WORDS = {w: str(n) for n, w in enumerate("one two three four five six seven eight nine ten".split(), 1)}
+NUMBER = re.compile(r"(\$?)[-−]?(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s*(%|percent|cents?\b)?")
 
-def money_values(text):
-    """Every number in the text, as a float, with $ and thousands commas removed."""
-    return [float(n.replace(",", "")) for n in re.findall(r"-?\d[\d,]*\.?\d*", str(text))]
+def numbers(text):
+    """'$260', '260.00' and '26000 cents' all become '260.00'. A count such as '3' or 'three' stays '3'."""
+    text = re.sub(r"(?m)^\s*\d+[.)] +", "", text.lower().replace("*", ""))  # drop bold and list numbering
+    found = {COUNT_WORDS[word] for word in re.findall(r"[a-z]+", text) if word in COUNT_WORDS}
+    for dollar, digits, unit in NUMBER.findall(text):
+        value = float(digits.replace(",", "")) / (100 if unit.startswith("cent") else 1)
+        is_amount = dollar or unit or "." in digits
+        if is_amount or value > 31:  # a bare 30 could be a date (September 30), so it is not an amount
+            found.add(f"{value:.2f}")
+        if not is_amount:
+            found.add(digits)
+    return found
 
+def number_check(expected, answer):
+    wanted = numbers(expected)
+    return bool(wanted) and isinstance(answer, str) and wanted <= numbers(answer)
 
-def number_matches(expected_text, answer_text):
-    """True when every dollar or count figure we expect shows up in the answer.
+assert number_check("$260.00 (26000 cents)", "Net revenue was **$260.00**.")
+assert number_check("$260.00 (26000 cents)", "Net revenue was 26,000 cents.")
+assert number_check("3", "Three completed orders were placed.")
+assert not number_check("$260.00 (26000 cents)", "Net revenue was $270.00.")   # cash basis
+assert not number_check("$260.00 (26000 cents)", "Net revenue was $26,000.")   # cents read as dollars
+assert not number_check("$40.00 and 18.18%", "It grew by $40.00.")             # percentage missing
+assert not number_check("3", "4 orders were placed, including O3.")            # an order ID is not a count
+assert not number_check("Undefined because August was zero", "It grew 100%.")
+assert not number_check("3", None)                                             # the agent never answered
 
-    shortcut: accepts the figure in dollars or in cents and ignores which is which,
-    so a human still reads any row this passes on a judgment or undefined question.
-    """
-    expected = money_values(re.sub(r"\(.*?\)", "", expected_text))  # drop "(26000 cents)"
-    found = money_values(answer_text)
-    return bool(expected) and all(
-        any(abs(abs(f) - abs(e)) < 0.005 or abs(abs(f) - abs(e) * 100) < 0.5 for f in found)
-        for e in expected
-    )
+# Left blank on purpose, for a person to read: the undefined growth rate (hold4) and the two judgment questions.
+scored = details.merge(questions[["question_id", "question_set", "question"]], on="question").sort_values("question_id")
+scored["our_check"] = [
+    number_check(e, a) if s != "judgment" and numbers(e) else None
+    for e, a, s in zip(scored["expected_answer"], scored["actual_answer"], scored["question_set"])]
+display(scored[["question_id", "expected_answer", "actual_answer", "evaluation_judgement", "our_check"]])
 
+# %%
+# 5. Save the scores, then compare every run of every agent.
+scored["agent"] = AGENT_NAME
+columns = {
+    "evaluation_id": "string", "run_timestamp": "timestamp", "agent": "string", "question_id": "string",
+    "question": "string", "expected_answer": "string", "actual_answer": "string",
+    "evaluation_judgement": "boolean", "our_check": "boolean", "execution_time_sec": "double"}
+rows = [
+    tuple(None if pd.isna(v) else v.to_pydatetime() if isinstance(v, pd.Timestamp) else v for v in row)
+    for row in scored[list(columns)].astype(object).itertuples(index=False)]
+schema = ", ".join(f"{name} {kind}" for name, kind in columns.items())
 
-assert number_matches("$260.00 (26000 cents)", "Net revenue was $260.00 for September.")
-assert number_matches("$260.00 (26000 cents)", "The total is 26000 cents.")
-assert not number_matches("$260.00 (26000 cents)", "Net revenue was $255.00.")
-assert number_matches("3", "There were 3 completed orders.")
-assert number_matches("$40.00 and 18.18%", "It grew by $40.00, which is 18.18%.")
-assert not number_matches("$40.00 and 18.18%", "It grew by $40.00.")
-assert not number_matches("Undefined because August was zero", "Growth was 100%.")
+spark.sql(f"CREATE TABLE IF NOT EXISTS {SCORES} ({schema}) USING DELTA")
+spark.sql(f"DELETE FROM {SCORES} WHERE evaluation_id = '{run_id}'")  # so running this cell twice adds nothing
+spark.createDataFrame(rows, schema).write.mode("append").saveAsTable(SCORES)
 
-ANSWER_COL = "actual_answer"  # the SDK column that holds the agent's reply
-numeric = questions[questions["set"] != "judgment"].merge(details, on="question", how="left")
-numeric["our_check"] = [
-    number_matches(e, a) for e, a in zip(numeric["expected"], numeric[ANSWER_COL])
-]
-display(numeric[["question_id", "question", "expected", ANSWER_COL, "our_check"]])
-# hold4 (undefined rate) and the two judgment questions are read by a person, never scored here.
+display(spark.sql(f"""
+    SELECT agent, run_timestamp,
+           COUNT(*)                         AS questions,
+           COUNT_IF(evaluation_judgement)   AS judge_passed,
+           ROUND(100 * COUNT_IF(evaluation_judgement) / COUNT(*), 1) AS judge_score,
+           COUNT_IF(our_check)              AS numbers_matched,
+           COUNT(our_check)                 AS numbers_checked
+    FROM {SCORES}
+    GROUP BY evaluation_id, agent, run_timestamp
+    ORDER BY run_timestamp
+"""))
