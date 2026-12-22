@@ -3,21 +3,29 @@
 %pip install -U fabric-data-agent-sdk
 
 # %%
-# 2. Settings. Attach a lakehouse to this notebook first: the results are saved there as tables.
+# 2. Settings, and the questions table. Attach a lakehouse to this notebook first.
 import pandas as pd
 
 AGENT_NAME = "model_agent"  # "model_agent" (semantic model) or "sales_agent" (warehouse)
 
 STAGE = "production"  # the published version of the agent
-TABLE_NAME = f"evaluation_{AGENT_NAME}"  # one results table per agent; each run adds rows
-QUESTIONS_URL = (
+RESULTS = f"evaluation_{AGENT_NAME}"  # the SDK saves its answers and verdicts here, in the eval_result schema
+QUESTIONS = "eval_result.questions"   # what we ask, and the answer we expect
+SCORES = "eval_result.scores"         # one row per question per run, for every agent
+SEED_URL = (
     "https://raw.githubusercontent.com/kyle-chalmers/fabric-data-agent-verification"
     "/main/checks/questions.csv"
 )
 
-# The SDK needs columns named question and expected_answer.
-questions = pd.read_csv(QUESTIONS_URL).rename(columns={"expected": "expected_answer"})
-display(questions[["question_id", "set", "question", "expected_answer"]])
+# First run only: fill the table from the repo. After that the table is the source, so add your questions there.
+spark.sql("CREATE SCHEMA IF NOT EXISTS eval_result")
+if not spark.catalog.tableExists(QUESTIONS):
+    seed = pd.read_csv(SEED_URL).rename(columns={"expected": "expected_answer", "set": "question_set"})
+    seed = seed[["question_id", "question_set", "question", "expected_answer", "how_to_judge"]]
+    spark.createDataFrame(seed).write.saveAsTable(QUESTIONS)
+
+questions = spark.table(QUESTIONS).orderBy("question_id").toPandas()
+display(questions)
 
 # %%
 # 3. Ask every question and let a critic prompt score the answers.
@@ -44,11 +52,11 @@ Otherwise say No. Reply with exactly one word, Yes or No, and nothing else.
 """
 
 run_id = evaluate_data_agent(
-    questions, AGENT_NAME, table_name=TABLE_NAME, data_agent_stage=STAGE, critic_prompt=CRITIC_PROMPT)
+    questions, AGENT_NAME, table_name=RESULTS, data_agent_stage=STAGE, critic_prompt=CRITIC_PROMPT)
 
 print("This run:", run_id)
-display(get_evaluation_summary(TABLE_NAME))  # every run so far: T = yes, F = no, ? = no verdict
-details = get_evaluation_details(run_id, TABLE_NAME, get_all_rows=True, verbose=True)
+display(get_evaluation_summary(RESULTS))  # every run so far: T = yes, F = no, ? = no verdict
+details = get_evaluation_details(run_id, RESULTS, get_all_rows=True, verbose=True)
 if details["evaluation_judgement"].isna().all():
     print(f"Every row is '?'. Check that {AGENT_NAME} is published.")
 
@@ -75,7 +83,7 @@ def numbers(text):
 
 def number_check(expected, answer):
     wanted = numbers(expected)
-    return bool(wanted) and wanted <= numbers(answer)
+    return bool(wanted) and isinstance(answer, str) and wanted <= numbers(answer)
 
 assert number_check("$260.00 (26000 cents)", "Net revenue was **$260.00**.")
 assert number_check("$260.00 (26000 cents)", "Net revenue was 26,000 cents.")
@@ -85,9 +93,39 @@ assert not number_check("$260.00 (26000 cents)", "Net revenue was $26,000.")   #
 assert not number_check("$40.00 and 18.18%", "It grew by $40.00.")             # percentage missing
 assert not number_check("3", "4 orders were placed, including O3.")            # an order ID is not a count
 assert not number_check("Undefined because August was zero", "It grew 100%.")
+assert not number_check("3", None)                                             # the agent never answered
 
-# Left out on purpose, for a person to read: the undefined growth rate (hold4) and the two judgment questions.
-checked = details.merge(questions[["question_id", "set", "question"]], on="question").sort_values("question_id")
-checked = checked[(checked["set"] != "judgment") & checked["expected_answer"].map(lambda e: bool(numbers(e)))]
-checked["our_check"] = [number_check(e, a) for e, a in zip(checked["expected_answer"], checked["actual_answer"])]
-display(checked[["question_id", "expected_answer", "actual_answer", "status", "evaluation_judgement", "our_check"]])
+# Left blank on purpose, for a person to read: the undefined growth rate (hold4) and the two judgment questions.
+scored = details.merge(questions[["question_id", "question_set", "question"]], on="question").sort_values("question_id")
+scored["our_check"] = [
+    number_check(e, a) if s != "judgment" and numbers(e) else None
+    for e, a, s in zip(scored["expected_answer"], scored["actual_answer"], scored["question_set"])]
+display(scored[["question_id", "expected_answer", "actual_answer", "evaluation_judgement", "our_check"]])
+
+# %%
+# 5. Save the scores, then compare every run of every agent.
+scored["agent"] = AGENT_NAME
+columns = {
+    "evaluation_id": "string", "run_timestamp": "timestamp", "agent": "string", "question_id": "string",
+    "question": "string", "expected_answer": "string", "actual_answer": "string",
+    "evaluation_judgement": "boolean", "our_check": "boolean", "execution_time_sec": "double"}
+rows = [
+    tuple(None if pd.isna(v) else v.to_pydatetime() if isinstance(v, pd.Timestamp) else v for v in row)
+    for row in scored[list(columns)].astype(object).itertuples(index=False)]
+schema = ", ".join(f"{name} {kind}" for name, kind in columns.items())
+
+spark.sql(f"CREATE TABLE IF NOT EXISTS {SCORES} ({schema}) USING DELTA")
+spark.sql(f"DELETE FROM {SCORES} WHERE evaluation_id = '{run_id}'")  # so running this cell twice adds nothing
+spark.createDataFrame(rows, schema).write.mode("append").saveAsTable(SCORES)
+
+display(spark.sql(f"""
+    SELECT agent, run_timestamp,
+           COUNT(*)                         AS questions,
+           COUNT_IF(evaluation_judgement)   AS judge_passed,
+           ROUND(100 * COUNT_IF(evaluation_judgement) / COUNT(*), 1) AS judge_score,
+           COUNT_IF(our_check)              AS numbers_matched,
+           COUNT(our_check)                 AS numbers_checked
+    FROM {SCORES}
+    GROUP BY evaluation_id, agent, run_timestamp
+    ORDER BY run_timestamp
+"""))
