@@ -36,7 +36,7 @@ number ($400, $280 or $350), so a wrong answer tells you which rule the agent mi
 4. **Create the data agent** with only the `customers`, `orders` and `refunds` tables (round B0 in `agent/agent-config.md`).
 5. **Ask the twelve questions** in `checks/questions.csv`, each in a new chat, three attempts each. Open the steps under every answer, read the SQL, and log it in `checks/ledger.csv`.
 6. **Change one setting at a time** (round B1a adds the definition, B1b adds the example queries) and ask the same questions again.
-7. **Optional:** rerun the question set with `notebooks/evaluate_notebook.py` (the evaluation SDK is in preview). It keeps the questions and every score in lakehouse tables, so you can compare runs over time. Claude Code wrote it from the prompt in `notebooks/evaluate_notebook_prompt.md`; change that prompt to test your own agent.
+7. **Optional:** rerun the question set with `notebooks/evaluate_notebook.py` (the evaluation SDK is in preview). It keeps the questions and every score in lakehouse tables, so you can compare runs over time. The lakehouse needs [schemas enabled](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-schemas): keep **Lakehouse schemas** checked when you create it, because an older lakehouse without schemas can't be converted yet. Claude Code wrote the notebook from the prompt in `notebooks/evaluate_notebook_prompt.md`; change that prompt to test your own agent.
 
 ## Three checks for every generated query
 
@@ -61,7 +61,7 @@ Per User or trial license.
 4. Create a data agent on the model and ask the questions. Then add `semantic-model/ai-instructions.md`
    under **Prep data for AI > AI instructions**, and `semantic-model/agent-instructions.md` under the
    agent's **Agent instructions**, one change at a time.
-5. Publish the agent and run `notebooks/evaluate_notebook.py` in a notebook attached to a lakehouse.
+5. Publish the agent and run `notebooks/evaluate_notebook.py` in a notebook attached to a lakehouse with schemas enabled.
 
 In one run on 2026-12-03, the measure fixed the numbers, and the agent instructions fixed the unit, the
 profit refusal and naming the month. Prep for AI fixed neither. Five evaluation runs of the same

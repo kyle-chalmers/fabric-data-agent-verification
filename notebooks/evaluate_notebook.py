@@ -3,7 +3,8 @@
 %pip install -U fabric-data-agent-sdk
 
 # %%
-# 2. Settings, and the questions table. Attach a lakehouse to this notebook first.
+# 2. Settings, and the questions table. First attach a lakehouse that has schemas enabled:
+# the "Lakehouse schemas" box when you create one, on by default in the Fabric portal.
 import pandas as pd
 
 AGENT_NAME = "model_agent"  # "model_agent" (semantic model) or "sales_agent" (warehouse)
