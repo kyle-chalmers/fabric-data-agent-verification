@@ -29,10 +29,12 @@ display(questions)
 
 # %%
 # 3. Ask every question and let a critic prompt score the answers.
+import warnings
 from importlib.metadata import version
 from fabric.dataagent.evaluation import (
     evaluate_data_agent, get_evaluation_details, get_evaluation_summary)
 
+warnings.filterwarnings("ignore", category=FutureWarning)  # the preview SDK prints a page of these
 print("fabric-data-agent-sdk", version("fabric-data-agent-sdk"))
 
 # On SDK 0.1.36a0 only {query} and {expected_answer} work here; {actual_answer} raises a KeyError.

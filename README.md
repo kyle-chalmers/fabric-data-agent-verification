@@ -36,7 +36,7 @@ number ($400, $280 or $350), so a wrong answer tells you which rule the agent mi
 4. **Create the data agent** with only the `customers`, `orders` and `refunds` tables (round B0 in `agent/agent-config.md`).
 5. **Ask the twelve questions** in `checks/questions.csv`, each in a new chat, three attempts each. Open the steps under every answer, read the SQL, and log it in `checks/ledger.csv`.
 6. **Change one setting at a time** (round B1a adds the definition, B1b adds the example queries) and ask the same questions again.
-7. **Optional:** rerun the question set with `notebooks/evaluate_notebook.py` (the evaluation SDK is in preview). Claude Code wrote it from the prompt in `notebooks/evaluate_notebook_prompt.md`; change that prompt to test your own agent.
+7. **Optional:** rerun the question set with `notebooks/evaluate_notebook.py` (the evaluation SDK is in preview). It keeps the questions and every score in lakehouse tables, so you can compare runs over time. Claude Code wrote it from the prompt in `notebooks/evaluate_notebook_prompt.md`; change that prompt to test your own agent.
 
 ## Three checks for every generated query
 
