@@ -75,7 +75,7 @@ def numbers(text):
 
 def number_check(expected, answer):
     wanted = numbers(expected)
-    return wanted <= numbers(answer) if wanted else None  # hold4 expects no number: leave it blank
+    return bool(wanted) and wanted <= numbers(answer)
 
 assert number_check("$260.00 (26000 cents)", "Net revenue was **$260.00**.")
 assert number_check("$260.00 (26000 cents)", "Net revenue was 26,000 cents.")
@@ -84,10 +84,10 @@ assert not number_check("$260.00 (26000 cents)", "Net revenue was $270.00.")   #
 assert not number_check("$260.00 (26000 cents)", "Net revenue was $26,000.")   # cents read as dollars
 assert not number_check("$40.00 and 18.18%", "It grew by $40.00.")             # percentage missing
 assert not number_check("3", "4 orders were placed, including O3.")            # an order ID is not a count
-assert number_check("Undefined because August was zero", "It grew 100%.") is None
+assert not number_check("Undefined because August was zero", "It grew 100%.")
 
-checked = details.merge(questions[["question_id", "set", "question"]], on="question")
-checked = checked[checked["set"] != "judgment"].sort_values("question_id")
-checked["our_check"] = pd.array(
-    [number_check(e, a) for e, a in zip(checked["expected_answer"], checked["actual_answer"])], dtype="boolean")
+# Left out on purpose, for a person to read: the undefined growth rate (hold4) and the two judgment questions.
+checked = details.merge(questions[["question_id", "set", "question"]], on="question").sort_values("question_id")
+checked = checked[(checked["set"] != "judgment") & checked["expected_answer"].map(lambda e: bool(numbers(e)))]
+checked["our_check"] = [number_check(e, a) for e, a in zip(checked["expected_answer"], checked["actual_answer"])]
 display(checked[["question_id", "expected_answer", "actual_answer", "status", "evaluation_judgement", "our_check"]])
